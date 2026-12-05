@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101612">
+  <meta name="description" content="Acerte o timing, levante a barra e feche uma sequência de commits no minigame do Matheus Ferreira.">
+  <title>Commit & Lift · Matheus Ferreira</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101612; --panel:#151e18; --line:#314338; --text:#f2f5e8; --muted:#b9c8bd; --green:#b6f85b; --warn:#ffac94; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.5 system-ui,sans-serif; }
+    main { width:min(1080px, calc(100% - 48px)); margin:0 auto; padding:42px 0 54px; }
+    header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; border-bottom:1px solid var(--line); padding-bottom:18px; }
+    a { color:var(--muted); text-underline-offset:4px; }
+    a:hover { color:var(--green); }
+    .brand, .stats, .tag, .hud, kbd { font-family:ui-monospace,Consolas,monospace; }
+    .brand { color:var(--green); font-weight:700; }
+    h1 { margin:28px 0 8px; font-size:clamp(2.9rem, 7.9vw, 6rem); line-height:1; letter-spacing:-.078em; }
+    h1 span { color:var(--green); }
+    .intro { margin:0 0 26px; color:var(--muted); }
+    .cabinet { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,1fr); border:1px solid var(--line); box-shadow:0 16px 54px #06090766; }
+    .arena { position:relative; min-width:0; background:#0c1410; display:flex; align-items:center; overflow:hidden; }
+    canvas { width:100%; height:auto; display:block; image-rendering:pixelated; }
+    .hud { position:absolute; inset:14px 16px auto; display:flex; justify-content:space-between; gap:12px; font-size:.72rem; letter-spacing:.12em; color:#bacabd; pointer-events:none; }
+    .hud b { color:var(--green); }
+    .control { background:var(--panel); padding:24px; border-left:1px solid var(--line); }
+    .stats { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0 0 20px; }
+    dt { font-size:.72rem; letter-spacing:.09em; color:var(--muted); text-transform:uppercase; }
+    dd { margin:2px 0 0; font-size:clamp(1.05rem,2.3vw,1.65rem); font-weight:700; line-height:1.2; }
+    .timing-label { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px; color:var(--muted); font-size:.8rem; }
+    .meter { height:28px; position:relative; background:#080e0a; border:1px solid #526459; }
+    .target { position:absolute; inset:0 auto 0 38%; width:24%; background:#5d911f; border-inline:1px solid var(--green); }
+    .marker { position:absolute; z-index:1; left:50%; top:-3px; bottom:-3px; width:4px; transform:translateX(-50%); background:#fff; box-shadow:0 0 6px #fff8; }
+    .status { min-height:3em; margin:13px 0 10px; color:var(--muted); font-size:.88rem; }
+    .status[data-tone="hit"] { color:var(--green); }
+    .status[data-tone="miss"] { color:var(--warn); }
+    button { width:100%; padding:12px 16px; border:1px solid var(--green); background:var(--green); color:#142007; font:800 1rem system-ui,sans-serif; cursor:pointer; }
+    button:hover { background:#d1ff94; }
+    button[aria-disabled="true"] { cursor:wait; background:#354533; color:var(--text); border-color:#647663; }
+    :focus-visible { outline:2px solid #fff; outline-offset:4px; }
+    .help { margin:9px 0 0; color:var(--muted); font-size:.8rem; text-align:center; }
+    kbd { border:1px solid #4c6251; padding:1px 5px; }
+    .ledger { margin-top:22px; }
+    .ledger h2 { font-size:1rem; margin:0 0 9px; }
+    .commits { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px; margin:0; padding:0; list-style:none; }
+    .commits li { min-width:0; color:var(--muted); background:#19251c; border:1px solid #354a3a; padding:8px 3px; text-align:center; font:700 .7rem/1.25 ui-monospace,Consolas,monospace; }
+    .commits li[data-earned="true"] { color:#15210a; background:var(--green); border-color:var(--green); }
+    .visually-hidden { position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden; white-space:nowrap; }
+    @media (max-width:710px) {
+      main { width:min(100% - 24px, 520px); padding-top:20px; }
+      h1 { margin-top:20px; }
+      .intro { margin-bottom:17px; }
+      .cabinet { grid-template-columns:1fr; }
+      .control { border-left:0; border-top:1px solid var(--line); padding:16px; }
+      .arena { min-height:0; }
+      .hud { inset:9px 10px auto; font-size:.62rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header><span class="brand">matheus.ferreira / arcade</span><a href="https://github.com/Matheus-Ferreira-Dev">↗ Perfil no GitHub</a></header>
+    <h1>Commit <span>&amp;</span> Lift</h1>
+    <p class="intro">Tire a barra do chão. Cada levantamento válido vale um commit.</p>
+    <section class="cabinet" aria-label="Minigame de levantamento terra">
+      <div class="arena">
+        <canvas id="scene" width="320" height="192" role="img" aria-label="Boneco em pixel art levantando uma barra de powerlifting"></canvas>
+        <div class="hud" aria-hidden="true"><span>PLATAFORMA <b>01</b></span><span id="arenaState">AGUARDANDO</span></div>
+      </div>
+      <div class="control">
+        <dl class="stats">
+          <div><dt>Carga</dt><dd id="weight">60 kg</dd></div>
+          <div><dt>Recorde local</dt><dd id="record">0 kg</dd></div>
+          <div><dt>Commits do jogo</dt><dd id="score">0 / 5</dd></div>
+          <div><dt>Tentativas</dt><dd id="lives">3</dd></div>
+        </dl>
+        <div class="timing-label"><span>Timing</span><span>▦ Zona verde</span></div>
+        <div class="meter" aria-hidden="true"><span class="target" id="target"></span><span class="marker" id="marker"></span></div>
+        <p class="status" id="status" role="status">Inicie a partida. Levante quando o marcador branco estiver na zona verde.</p>
+        <button id="action" type="button">Iniciar partida</button>
+        <p class="help">Use <kbd>Espaço</kbd> ou toque no botão.</p>
+        <section class="ledger" aria-labelledby="ledger-title">
+          <h2 id="ledger-title">Histórico da sessão</h2>
+          <ol class="commits" id="commits"></ol>
+        </section>
+      </div>
+    </section>
+  </main>
+  <script id="lift-rules">
+    const liftStages = [
+      { weight: 60, width: 0.30, sweep: 1620 },
+      { weight: 85, width: 0.25, sweep: 1430 },
+      { weight: 110, width: 0.21, sweep: 1250 },
+      { weight: 135, width: 0.17, sweep: 1060 },
+      { weight: 160, width: 0.14, sweep: 900 },
+    ];
+
+    function barPosition(elapsed, sweep) {
+      const cycle = (Math.max(0, elapsed) / sweep) % 2;
+      return cycle <= 1 ? cycle : 2 - cycle;
+    }
+
+    function liftAttempt(round, position) {
+      const stage = liftStages[round];
+      const hit = Math.abs(position - 0.5) <= stage.width / 2;
+      return { hit, weight: stage.weight, done: hit && round === liftStages.length - 1 };
+    }
+  </script>
+  <script>
+    const ui = Object.fromEntries(['scene','arenaState','weight','record','score','lives','target','marker','status','action','commits'].map(id => [id, document.getElementById(id)]));
+    const ctx = ui.scene.getContext('2d');
+    const recordKey = 'matheus-ferreira-commit-and-lift-record-v1';
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    let record = 0;
+    try { record = Number(localStorage.getItem(recordKey)) || 0; } catch {}
+    let round = 0;
+    let lives = 3;
+    let phase = 'ready';
+    let started = 0;
+    let frame = 0;
+
+    const badges = liftStages.map(({ weight }) => {
+      const badge = document.createElement('li');
+      badge.textContent = `${weight} kg`;
+      ui.commits.append(badge);
+      return badge;
+    });
+
+    function pixel(x, y, w, h, color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    }
+
+    function beam(a, b, width, color) {
+      const dx = b[0] - a[0];
+      const dy = b[1] - a[1];
+      const steps = Math.max(Math.abs(dx), Math.abs(dy), 1);
+      for (let i = 0; i <= steps; i++) pixel(a[0] + dx * i / steps - width / 2, a[1] + dy * i / steps - width / 2, width, width, color);
+    }
+
+    function draw(lift = 0, missed = false, load = liftStages[Math.min(round, liftStages.length - 1)].weight) {
+      pixel(0, 0, 320, 192, '#0d1811');
+      const greens = ['#15261b','#1b3522','#244b2c','#2e6134','#427741'];
+      for (let col = 0; col < 27; col++) {
+        for (let row = 0; row < 7; row++) {
+          const value = (col * 19 + row * 13 + col * row * 7) % 17;
+          const lit = col >= 22 && col < 22 + round && row === 5 - (col % 4);
+          pixel(13 + col * 11, 30 + row * 11, 8, 8, lit ? '#b6f85b' : greens[Math.floor(value / 4)]);
+        }
+      }
+      pixel(0, 160, 320, 32, '#17241a');
+      pixel(0, 160, 320, 2, '#48604d');
+      pixel(49, 171, 222, 12, '#111b14');
+      pixel(52, 171, 216, 2, '#576d58');
+      pixel(100, 174, 120, 4, '#202e22');
+
+      const shift = missed ? Math.sin(lift * Math.PI * 4) * 3 : 0;
+      const pose = missed ? Math.sin(lift * Math.PI) * 0.13 : lift;
+      const hip = [146 + 12 * pose + shift, 118 - 21 * pose];
+      const shoulder = [171 - 12 * pose + shift, 100 - 36 * pose];
+      const knee = [158 + 4 * pose + shift, 141 - 9 * pose];
+      const hand = [175 - 8 * pose + shift, 151 - 41 * pose];
+      const head = [174 - 12 * pose + shift, 89 - 38 * pose];
+
+      beam([hip[0] - 7,hip[1]], [knee[0] - 8,knee[1]], 12, '#39483f');
+      beam([knee[0] - 8,knee[1]], [141,166], 10, '#273a33');
+      pixel(135, 162, 22, 8, '#a5b6a4');
+      beam(hip, knee, 15, '#697977');
+      beam(knee, [160,166], 12, '#435952');
+      pixel(154, 162, 26, 8, '#f0f0d5');
+      pixel(157, 168, 23, 3, '#a0ac9a');
+      beam(hip, shoulder, 23, '#b6f85b');
+      beam([hip[0] - 6,hip[1] - 2], [shoulder[0] - 7,shoulder[1] + 3], 8, '#699b36');
+      pixel(hip[0] - 10, hip[1] + 4, 22, 5, '#304330');
+      pixel(head[0] - 9, head[1] - 11, 20, 20, '#ffc197');
+      pixel(head[0] - 12, head[1] - 11, 8, 15, '#5f3d29');
+      pixel(head[0] - 12, head[1] - 14, 22, 7, '#5f3d29');
+      pixel(head[0] + 5, head[1] - 4, 3, 4, '#232923');
+      pixel(head[0] + 1, head[1] + 6, 10, 3, '#a55d40');
+      beam([shoulder[0] + 4, shoulder[1] + 6], hand, 8, '#eba37f');
+
+      const barY = hand[1] - 2;
+      const plates = 13 + Math.round(load / 25);
+      pixel(64, barY, 192, 5, '#b0c0b2');
+      pixel(64, barY, 192, 1, '#f4f7de');
+      for (const x of [79, 241 - plates]) {
+        pixel(x - 2, barY - 17, plates + 4, 40, '#172019');
+        pixel(x, barY - 15, plates, 36, '#5c8065');
+        pixel(x + 3, barY - 15, 4, 36, '#b6f85b');
+        pixel(x + plates - 4, barY - 13, 3, 32, '#334e3c');
+      }
+      pixel(hand[0] - 4, barY - 3, 9, 8, '#ffc197');
+    }
+
+    function updateHud() {
+      const current = liftStages[Math.min(round, liftStages.length - 1)];
+      ui.weight.textContent = `${current.weight} kg`;
+      ui.record.textContent = `${record} kg`;
+      ui.score.textContent = `${round} / ${liftStages.length}`;
+      ui.lives.textContent = lives;
+      ui.target.style.left = `${(1 - current.width) * 50}%`;
+      ui.target.style.width = `${current.width * 100}%`;
+      badges.forEach((badge, i) => {
+        badge.dataset.earned = String(i < round);
+        badge.setAttribute('aria-label', `${liftStages[i].weight} kg: ${i < round ? 'commit registrado' : 'pendente'}`);
+      });
+    }
+
+    function say(message, tone = '') {
+      ui.status.textContent = message;
+      ui.status.dataset.tone = tone;
+    }
+
+    function aim() {
+      phase = 'aiming';
+      started = performance.now();
+      ui.action.textContent = 'Levantar';
+      ui.action.removeAttribute('aria-disabled');
+      ui.arenaState.textContent = 'EM TENTATIVA';
+      draw();
+      function move(now) {
+        ui.marker.style.left = `${barPosition(now - started, liftStages[round].sweep) * 100}%`;
+        frame = requestAnimationFrame(move);
+      }
+      move(started);
+    }
+
+    function animate(hit, weight, after) {
+      const began = performance.now();
+      const duration = reducedMotion.matches ? 240 : hit ? 860 : 360;
+      function step(now) {
+        const progress = Math.min(1, (now - began) / duration);
+        const lift = hit ? Math.min(1, 2.7 * progress, 3.8 * (1 - progress)) : progress;
+        draw(lift, !hit, weight);
+        if (progress < 1) frame = requestAnimationFrame(step);
+        else after();
+      }
+      frame = requestAnimationFrame(step);
+    }
+
+    function play() {
+      if (phase === 'animating') return;
+      if (phase === 'ready' || phase === 'over') {
+        round = 0;
+        lives = 3;
+        updateHud();
+        say('Levante quando o marcador branco estiver na zona verde.');
+        aim();
+        return;
+      }
+
+      cancelAnimationFrame(frame);
+      const position = barPosition(performance.now() - started, liftStages[round].sweep);
+      const attempt = liftAttempt(round, position);
+      ui.marker.style.left = `${position * 100}%`;
+      phase = 'animating';
+      ui.action.setAttribute('aria-disabled', 'true');
+      ui.action.textContent = attempt.hit ? 'Levantamento válido' : 'Fora da zona';
+      ui.arenaState.textContent = attempt.hit ? '✓ COMMIT REGISTRADO' : 'TENTATIVA PERDIDA';
+
+      if (attempt.hit) {
+        round++;
+        if (attempt.weight > record) {
+          record = attempt.weight;
+          try { localStorage.setItem(recordKey, String(record)); } catch {}
+        }
+        say(`${attempt.weight} kg! Commit registrado.`, 'hit');
+      } else {
+        lives--;
+        say('A barra ficou no chão. Uma tentativa a menos.', 'miss');
+      }
+      updateHud();
+
+      animate(attempt.hit, attempt.weight, () => {
+        if (attempt.done || lives === 0) {
+          phase = 'over';
+          ui.arenaState.textContent = attempt.done ? '✓ SÉRIE COMPLETA' : 'SESSÃO ENCERRADA';
+          ui.action.textContent = 'Jogar de novo';
+          ui.action.removeAttribute('aria-disabled');
+          say(attempt.done ? 'Série completa! 160 kg, cinco commits e três luzes brancas.' : `Fim de série. Você registrou ${round} de ${liftStages.length} commits.`, attempt.done ? 'hit' : 'miss');
+          return;
+        }
+        aim();
+      });
+    }
+
+    ui.action.addEventListener('click', play);
+    document.addEventListener('keydown', event => {
+      if (event.code !== 'Space' || event.repeat || event.target.closest('button, a')) return;
+      event.preventDefault();
+      play();
+    });
+    updateHud();
+    draw();
+  </script>
+</body>
+</html>
