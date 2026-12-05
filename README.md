@@ -33,9 +33,9 @@ Sou desenvolvedor focado em automações inteligentes e soluções de alta perfo
 
 ### 🎮 Commit & Lift
 
-Acerte o timing para tirar a barra do chão. Cada levantamento válido acende um commit.
+Acerte o timing para levantar até 300 kg. Cada levantamento válido acende um commit.
 
-[![Jogar Commit & Lift, minigame de levantamento terra com um boneco em pixel art](docs/arcade/lift-preview.gif)](https://matheus-ferreira-dev.github.io/Matheus-Ferreira-Dev/arcade/)
+[![Jogar Commit & Lift, minigame de levantamento terra com um boneco em pixel art](docs/arcade/lift-preview.gif?v=300)](https://matheus-ferreira-dev.github.io/Matheus-Ferreira-Dev/arcade/)
 
 ---
 
